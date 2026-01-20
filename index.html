@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRT Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Editor Panel */
+        .editor-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            min-height: 200px;
+        }
+
+        .editor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .editor-header h2 {
+            font-size: 14px;
+            font-weight: 500;
+            color: #888;
+        }
+
+        .error-label {
+            color: #ff6b6b;
+            font-size: 12px;
+            display: none;
+        }
+
+        .error-label.visible {
+            display: block;
+        }
+
+        #srt-editor {
+            flex: 1;
+            width: 100%;
+            background: #16213e;
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: #eee;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            padding: 10px;
+            resize: none;
+            outline: none;
+        }
+
+        #srt-editor:focus {
+            border-color: #4a69bd;
+        }
+
+        /* Timeline Panel */
+        .timeline-panel {
+            height: 180px;
+            background: #0f0f23;
+            border-top: 1px solid #333;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .timeline-controls {
+            display: flex;
+            align-items: center;
+            padding: 8px 10px;
+            gap: 10px;
+            background: #16213e;
+            border-bottom: 1px solid #333;
+        }
+
+        .timeline-controls button {
+            background: #4a69bd;
+            border: none;
+            color: white;
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .timeline-controls button:hover {
+            background: #5a7bd4;
+        }
+
+        .timeline-controls button:active {
+            background: #3a59ad;
+        }
+
+        #renumber-btn {
+            width: auto;
+            padding: 0 10px;
+            font-size: 12px;
+        }
+
+        .zoom-label {
+            font-size: 12px;
+            color: #888;
+            min-width: 60px;
+        }
+
+        .controls-divider {
+            width: 1px;
+            height: 20px;
+            background: #444;
+            margin: 0 5px;
+        }
+
+        .time-offset-input {
+            width: 90px;
+            background: #16213e;
+            border: 1px solid #444;
+            border-radius: 4px;
+            color: #eee;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            padding: 4px 8px;
+            outline: none;
+        }
+
+        .time-offset-input:focus {
+            border-color: #4a69bd;
+        }
+
+        .time-offset-input::placeholder {
+            color: #666;
+        }
+
+        .timeline-container {
+            flex: 1;
+            overflow-x: auto;
+            overflow-y: hidden;
+            position: relative;
+        }
+
+        .timeline-scroll {
+            position: relative;
+            height: 100%;
+        }
+
+        /* Time scale */
+        .time-scale {
+            height: 25px;
+            background: #1a1a2e;
+            border-bottom: 1px solid #333;
+            position: relative;
+        }
+
+        .time-marker {
+            position: absolute;
+            top: 0;
+            height: 100%;
+            border-left: 1px solid #444;
+            font-size: 10px;
+            color: #888;
+            padding-left: 4px;
+            padding-top: 4px;
+        }
+
+        .time-marker.major {
+            border-left-color: #666;
+        }
+
+        /* Blocks area */
+        .blocks-area {
+            position: relative;
+            height: calc(100% - 25px);
+            background: linear-gradient(90deg, #1a1a2e 1px, transparent 1px);
+            background-size: 50px 100%;
+        }
+
+        .subtitle-block {
+            position: absolute;
+            height: 60px;
+            top: 20px;
+            background: #2d3a5a;
+            border: 2px solid #4a69bd;
+            border-radius: 4px;
+            cursor: move;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+        }
+
+        .subtitle-block.selected {
+            border-color: #ffd700;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+        }
+
+        .subtitle-block:hover {
+            background: #3d4a6a;
+        }
+
+        .block-text {
+            flex: 1;
+            padding: 4px 6px;
+            font-size: 11px;
+            line-height: 1.3;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .block-cps {
+            padding: 2px 6px;
+            font-size: 10px;
+            font-weight: bold;
+            text-align: right;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .cps-green {
+            background: rgba(46, 204, 113, 0.3);
+            color: #2ecc71;
+        }
+
+        .cps-yellow {
+            background: rgba(241, 196, 15, 0.3);
+            color: #f1c40f;
+        }
+
+        .cps-red {
+            background: rgba(231, 76, 60, 0.3);
+            color: #e74c3c;
+        }
+
+        /* Resize handles */
+        .resize-handle {
+            position: absolute;
+            top: 0;
+            width: 8px;
+            height: 100%;
+            cursor: ew-resize;
+            z-index: 10;
+        }
+
+        .resize-handle-left {
+            left: 0;
+        }
+
+        .resize-handle-right {
+            right: 0;
+        }
+
+        .resize-handle:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="editor-panel">
+        <div class="editor-header">
+            <h2>SRT Editor</h2>
+            <span id="error-label" class="error-label"></span>
+        </div>
+        <textarea id="srt-editor" placeholder="Вставьте SRT текст сюда..."></textarea>
+    </div>
+
+    <div class="timeline-panel">
+        <div class="timeline-controls">
+            <button id="zoom-out" title="Уменьшить">−</button>
+            <button id="zoom-in" title="Увеличить">+</button>
+            <span class="zoom-label" id="zoom-label">100%</span>
+            <div class="controls-divider"></div>
+            <input type="text" id="time-offset" class="time-offset-input" placeholder="0:00,000" title="Время смещения (м:сс,мс)">
+            <button id="offset-minus" title="Вычесть время">−</button>
+            <button id="offset-plus" title="Добавить время">+</button>
+            <div class="controls-divider"></div>
+            <button id="renumber-btn" title="Пронумеровать по порядку">1,2,3</button>
+        </div>
+        <div class="timeline-container" id="timeline-container">
+            <div class="timeline-scroll" id="timeline-scroll">
+                <div class="time-scale" id="time-scale"></div>
+                <div class="blocks-area" id="blocks-area"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============== CONFIGURATION ==============
+        const CONFIG = {
+            // Timeline
+            timelineDuration: 20 * 60,        // Total duration in seconds (20 minutes)
+            basePixelsPerSecond: 20,          // Base scale: pixels per second
+            minZoom: 0.25,                    // Minimum zoom level
+            maxZoom: 4,                       // Maximum zoom level
+            zoomStep: 0.25,                   // Zoom increment
+
+            // CPS thresholds
+            cpsGreen: 14,                     // <= this = green
+            cpsRed: 15,                       // >= this = red, between green and red = yellow
+
+            // Editor
+            debounceTimeout: 3000,            // Auto-apply delay in ms
+
+            // Blocks
+            resizeHandleWidth: 8,             // Width of resize handles in pixels
+            minBlockDuration: 0.1,            // Minimum block duration in seconds
+
+            // Snapping
+            snapThreshold: 0.2,               // Snap distance in seconds
+        };
+
+        // ============== STATE ==============
+        let subtitles = [];
+        let currentZoom = 1;
+        let selectedBlockIndex = -1;
+        let debounceTimer = null;
+        let isDragging = false;
+        let isResizing = false;
+        let dragStartX = 0;
+        let dragBlockIndex = -1;
+        let resizeDirection = null;
+        let originalStart = 0;
+        let originalEnd = 0;
+
+        // ============== DOM ELEMENTS ==============
+        const editor = document.getElementById('srt-editor');
+        const errorLabel = document.getElementById('error-label');
+        const timelineContainer = document.getElementById('timeline-container');
+        const timelineScroll = document.getElementById('timeline-scroll');
+        const timeScale = document.getElementById('time-scale');
+        const blocksArea = document.getElementById('blocks-area');
+        const zoomInBtn = document.getElementById('zoom-in');
+        const zoomOutBtn = document.getElementById('zoom-out');
+        const zoomLabel = document.getElementById('zoom-label');
+
+        // ============== SRT PARSING ==============
+        function parseTime(timeStr) {
+            const match = timeStr.match(/(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/);
+            if (!match) return null;
+            const [, h, m, s, ms] = match;
+            return parseInt(h) * 3600 + parseInt(m) * 60 + parseInt(s) + parseInt(ms) / 1000;
+        }
+
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = Math.floor(seconds % 60);
+            const ms = Math.round((seconds % 1) * 1000);
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+        }
+
+        function parseSRT(text) {
+            const result = [];
+            const blocks = text.trim().split(/\n\n+/);
+
+            for (const block of blocks) {
+                const lines = block.trim().split('\n');
+                if (lines.length < 2) continue;
+
+                // Find timing line
+                let timingLineIndex = -1;
+                for (let i = 0; i < lines.length; i++) {
+                    if (lines[i].includes('-->')) {
+                        timingLineIndex = i;
+                        break;
+                    }
+                }
+
+                if (timingLineIndex === -1) continue;
+
+                const timingLine = lines[timingLineIndex];
+                const timingMatch = timingLine.match(/(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})/);
+
+                if (!timingMatch) continue;
+
+                const start = parseTime(timingMatch[1]);
+                const end = parseTime(timingMatch[2]);
+
+                if (start === null || end === null) continue;
+
+                const textLines = lines.slice(timingLineIndex + 1);
+                const text = textLines.join('\n');
+
+                result.push({ start, end, text });
+            }
+
+            return result;
+        }
+
+        function generateSRT(subs) {
+            return subs.map((sub, i) => {
+                return `${i + 1}\n${formatTime(sub.start)} --> ${formatTime(sub.end)}\n${sub.text}`;
+            }).join('\n\n');
+        }
+
+        // ============== CPS CALCULATION ==============
+        function calculateCPS(text, duration) {
+            if (duration <= 0) return 0;
+            // Count characters excluding whitespace at start/end
+            const charCount = text.trim().length;
+            return charCount / duration;
+        }
+
+        function getCPSClass(cps) {
+            if (cps <= CONFIG.cpsGreen) return 'cps-green';
+            if (cps >= CONFIG.cpsRed) return 'cps-red';
+            return 'cps-yellow';
+        }
+
+        // ============== TIMELINE RENDERING ==============
+        function getPixelsPerSecond() {
+            return CONFIG.basePixelsPerSecond * currentZoom;
+        }
+
+        function renderTimeScale() {
+            timeScale.innerHTML = '';
+            const pps = getPixelsPerSecond();
+            const totalWidth = CONFIG.timelineDuration * pps;
+
+            // Determine marker interval based on zoom
+            let interval = 10; // seconds
+            if (currentZoom < 0.5) interval = 30;
+            if (currentZoom < 0.3) interval = 60;
+            if (currentZoom >= 2) interval = 5;
+            if (currentZoom >= 4) interval = 1;
+
+            for (let t = 0; t <= CONFIG.timelineDuration; t += interval) {
+                const marker = document.createElement('div');
+                marker.className = 'time-marker' + (t % 60 === 0 ? ' major' : '');
+                marker.style.left = (t * pps) + 'px';
+
+                const m = Math.floor(t / 60);
+                const s = t % 60;
+                marker.textContent = `${m}:${String(s).padStart(2, '0')}`;
+
+                timeScale.appendChild(marker);
+            }
+        }
+
+        function renderBlocks() {
+            blocksArea.innerHTML = '';
+            const pps = getPixelsPerSecond();
+
+            subtitles.forEach((sub, index) => {
+                const block = document.createElement('div');
+                block.className = 'subtitle-block' + (index === selectedBlockIndex ? ' selected' : '');
+                block.dataset.index = index;
+
+                const left = sub.start * pps;
+                const width = Math.max((sub.end - sub.start) * pps, 20);
+
+                block.style.left = left + 'px';
+                block.style.width = width + 'px';
+
+                const duration = sub.end - sub.start;
+                const cps = calculateCPS(sub.text, duration);
+                const cpsClass = getCPSClass(cps);
+
+                block.innerHTML = `
+                    <div class="resize-handle resize-handle-left"></div>
+                    <div class="block-text">${escapeHtml(sub.text)}</div>
+                    <div class="block-cps ${cpsClass}">${cps.toFixed(1)} CPS</div>
+                    <div class="resize-handle resize-handle-right"></div>
+                `;
+
+                blocksArea.appendChild(block);
+            });
+
+            // Update timeline width
+            const totalWidth = CONFIG.timelineDuration * pps;
+            timelineScroll.style.width = totalWidth + 'px';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderTimeline() {
+            renderTimeScale();
+            renderBlocks();
+        }
+
+        // ============== ZOOM CONTROLS ==============
+        function updateZoom(newZoom) {
+            currentZoom = Math.max(CONFIG.minZoom, Math.min(CONFIG.maxZoom, newZoom));
+            zoomLabel.textContent = Math.round(currentZoom * 100) + '%';
+            renderTimeline();
+        }
+
+        zoomInBtn.addEventListener('click', () => updateZoom(currentZoom + CONFIG.zoomStep));
+        zoomOutBtn.addEventListener('click', () => updateZoom(currentZoom - CONFIG.zoomStep));
+
+        // ============== TIME OFFSET ==============
+        const timeOffsetInput = document.getElementById('time-offset');
+        const offsetMinusBtn = document.getElementById('offset-minus');
+        const offsetPlusBtn = document.getElementById('offset-plus');
+
+        function parseOffsetTime(str) {
+            // Formats: "2:14,900" or "2:14.900" or "14,900" or "14.900" or "14"
+            str = str.trim();
+            if (!str) return 0;
+
+            let minutes = 0;
+            let seconds = 0;
+            let ms = 0;
+
+            // Check for minutes
+            if (str.includes(':')) {
+                const [minPart, rest] = str.split(':');
+                minutes = parseInt(minPart) || 0;
+                str = rest;
+            }
+
+            // Check for milliseconds
+            if (str.includes(',') || str.includes('.')) {
+                const [secPart, msPart] = str.split(/[,.]/);
+                seconds = parseInt(secPart) || 0;
+                ms = parseInt(msPart.padEnd(3, '0').substring(0, 3)) || 0;
+            } else {
+                seconds = parseInt(str) || 0;
+            }
+
+            return minutes * 60 + seconds + ms / 1000;
+        }
+
+        function applyTimeOffset(delta) {
+            if (subtitles.length === 0) return;
+
+            const offset = parseOffsetTime(timeOffsetInput.value);
+            if (offset === 0) return;
+
+            const actualDelta = delta * offset;
+
+            // Check if any block would go negative
+            const minStart = Math.min(...subtitles.map(s => s.start));
+            if (minStart + actualDelta < 0) {
+                showError('Смещение приведёт к отрицательному времени');
+                return;
+            }
+
+            // Apply offset to all blocks
+            subtitles.forEach(sub => {
+                sub.start += actualDelta;
+                sub.end += actualDelta;
+            });
+
+            hideError();
+            renderBlocks();
+            updateEditorFromSubtitles();
+        }
+
+        offsetMinusBtn.addEventListener('click', () => applyTimeOffset(-1));
+        offsetPlusBtn.addEventListener('click', () => applyTimeOffset(1));
+
+        // ============== RENUMBER ==============
+        const renumberBtn = document.getElementById('renumber-btn');
+
+        function renumberBlocks() {
+            if (subtitles.length === 0) return;
+
+            // Sort by start time
+            subtitles.sort((a, b) => a.start - b.start);
+
+            // Regenerate SRT (numbers will be sequential automatically)
+            renderBlocks();
+            updateEditorFromSubtitles();
+        }
+
+        renumberBtn.addEventListener('click', renumberBlocks);
+
+        // ============== LOCAL STORAGE ==============
+        const STORAGE_KEY = 'srt-editor-content';
+
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEY, editor.value);
+        }
+
+        function loadFromStorage() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                editor.value = saved;
+                updateSubtitlesFromEditor();
+            }
+        }
+
+        // ============== EDITOR SYNC ==============
+        function updateEditorFromSubtitles() {
+            editor.value = generateSRT(subtitles);
+            saveToStorage();
+        }
+
+        function updateSubtitlesFromEditor() {
+            const text = editor.value;
+            try {
+                const parsed = parseSRT(text);
+                if (parsed.length === 0 && text.trim().length > 0) {
+                    showError('Не удалось распарсить SRT');
+                    return;
+                }
+                subtitles = parsed;
+                hideError();
+                renderBlocks();
+            } catch (e) {
+                showError('Ошибка парсинга: ' + e.message);
+            }
+        }
+
+        function showError(msg) {
+            errorLabel.textContent = msg;
+            errorLabel.classList.add('visible');
+        }
+
+        function hideError() {
+            errorLabel.textContent = '';
+            errorLabel.classList.remove('visible');
+        }
+
+        // Debounced editor input
+        editor.addEventListener('input', () => {
+            saveToStorage();
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                updateSubtitlesFromEditor();
+            }, CONFIG.debounceTimeout);
+        });
+
+        // ============== BLOCK INTERACTIONS ==============
+        blocksArea.addEventListener('mousedown', (e) => {
+            const block = e.target.closest('.subtitle-block');
+            if (!block) return;
+
+            const index = parseInt(block.dataset.index);
+            const sub = subtitles[index];
+
+            // Select block
+            selectedBlockIndex = index;
+            renderBlocks();
+            highlightTextInEditor(index);
+
+            // Check if resizing
+            if (e.target.classList.contains('resize-handle-left')) {
+                isResizing = true;
+                resizeDirection = 'left';
+            } else if (e.target.classList.contains('resize-handle-right')) {
+                isResizing = true;
+                resizeDirection = 'right';
+            } else {
+                isDragging = true;
+            }
+
+            dragStartX = e.clientX;
+            dragBlockIndex = index;
+            originalStart = sub.start;
+            originalEnd = sub.end;
+
+            e.preventDefault();
+        });
+
+        // ============== SNAPPING ==============
+        function findSnapPoint(time, excludeIndex, isStart) {
+            const threshold = CONFIG.snapThreshold;
+            let snapTo = null;
+            let minDist = threshold;
+
+            for (let i = 0; i < subtitles.length; i++) {
+                if (i === excludeIndex) continue;
+                const other = subtitles[i];
+
+                // Snap to other block's start
+                const distToStart = Math.abs(time - other.start);
+                if (distToStart < minDist) {
+                    minDist = distToStart;
+                    snapTo = other.start;
+                }
+
+                // Snap to other block's end
+                const distToEnd = Math.abs(time - other.end);
+                if (distToEnd < minDist) {
+                    minDist = distToEnd;
+                    snapTo = other.end;
+                }
+            }
+
+            return snapTo;
+        }
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging && !isResizing) return;
+            if (dragBlockIndex < 0) return;
+
+            const pps = getPixelsPerSecond();
+            const deltaX = e.clientX - dragStartX;
+            const deltaTime = deltaX / pps;
+
+            const sub = subtitles[dragBlockIndex];
+
+            if (isDragging) {
+                // Move entire block
+                const duration = originalEnd - originalStart;
+                let newStart = originalStart + deltaTime;
+                let newEnd = newStart + duration;
+
+                // Clamp to timeline bounds
+                if (newStart < 0) {
+                    newStart = 0;
+                    newEnd = duration;
+                }
+                if (newEnd > CONFIG.timelineDuration) {
+                    newEnd = CONFIG.timelineDuration;
+                    newStart = newEnd - duration;
+                }
+
+                // Try snapping start
+                const snapStart = findSnapPoint(newStart, dragBlockIndex, true);
+                if (snapStart !== null) {
+                    newStart = snapStart;
+                    newEnd = snapStart + duration;
+                } else {
+                    // Try snapping end
+                    const snapEnd = findSnapPoint(newEnd, dragBlockIndex, false);
+                    if (snapEnd !== null) {
+                        newEnd = snapEnd;
+                        newStart = snapEnd - duration;
+                    }
+                }
+
+                sub.start = newStart;
+                sub.end = newEnd;
+            } else if (isResizing) {
+                if (resizeDirection === 'left') {
+                    let newStart = originalStart + deltaTime;
+                    newStart = Math.max(0, Math.min(newStart, originalEnd - CONFIG.minBlockDuration));
+
+                    // Snap
+                    const snap = findSnapPoint(newStart, dragBlockIndex, true);
+                    if (snap !== null && snap < originalEnd - CONFIG.minBlockDuration) {
+                        newStart = snap;
+                    }
+
+                    sub.start = newStart;
+                } else {
+                    let newEnd = originalEnd + deltaTime;
+                    newEnd = Math.max(originalStart + CONFIG.minBlockDuration, Math.min(newEnd, CONFIG.timelineDuration));
+
+                    // Snap
+                    const snap = findSnapPoint(newEnd, dragBlockIndex, false);
+                    if (snap !== null && snap > originalStart + CONFIG.minBlockDuration) {
+                        newEnd = snap;
+                    }
+
+                    sub.end = newEnd;
+                }
+            }
+
+            renderBlocks();
+            updateEditorFromSubtitles();
+            moveCursorToBlock(dragBlockIndex);
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+            isResizing = false;
+            dragBlockIndex = -1;
+            resizeDirection = null;
+        });
+
+        // ============== BLOCK SELECTION & EDITOR HIGHLIGHT ==============
+        function getBlockStartPosition(index) {
+            const text = editor.value;
+            const blocks = text.split(/\n\n+/);
+
+            let charPos = 0;
+            for (let i = 0; i < index && i < blocks.length; i++) {
+                charPos += blocks[i].length + 2; // +2 for \n\n
+            }
+            return charPos;
+        }
+
+        function moveCursorToBlock(index) {
+            const charPos = getBlockStartPosition(index);
+            editor.setSelectionRange(charPos, charPos);
+
+            // Scroll to cursor
+            const text = editor.value;
+            const lineHeight = 18;
+            const linesAbove = text.substring(0, charPos).split('\n').length;
+            editor.scrollTop = (linesAbove - 1) * lineHeight;
+        }
+
+        function highlightTextInEditor(index) {
+            const text = editor.value;
+            const blocks = text.split(/\n\n+/);
+            const charPos = getBlockStartPosition(index);
+
+            if (index < blocks.length) {
+                const blockText = blocks[index];
+                editor.focus();
+                editor.setSelectionRange(charPos, charPos + blockText.length);
+
+                // Scroll to selection
+                const lineHeight = 18;
+                const linesAbove = text.substring(0, charPos).split('\n').length;
+                editor.scrollTop = (linesAbove - 1) * lineHeight;
+            }
+        }
+
+        // Click outside blocks to deselect
+        blocksArea.addEventListener('click', (e) => {
+            if (!e.target.closest('.subtitle-block')) {
+                selectedBlockIndex = -1;
+                renderBlocks();
+            }
+        });
+
+        // ============== HORIZONTAL SCROLL WITH MOUSE WHEEL ==============
+        timelineContainer.addEventListener('wheel', (e) => {
+            if (e.deltaY !== 0) {
+                e.preventDefault();
+                timelineContainer.scrollLeft += e.deltaY;
+            }
+        }, { passive: false });
+
+        // ============== INITIALIZATION ==============
+        function init() {
+            updateZoom(1);
+            loadFromStorage();
+            renderTimeline();
+        }
+
+        init();
+    </script>
+</body>
+</html>

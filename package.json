@@ -1,0 +1,10 @@
+{
+  "name": "srt-editor",
+  "version": "1.0.0",
+  "description": "Online SRT subtitle editor",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  }
+}
